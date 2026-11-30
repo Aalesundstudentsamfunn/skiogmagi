@@ -2,8 +2,9 @@ import type { AdminAction, AdminBooking, Availability, BookingReceipt, BookingSu
 
 const messages: Record<string, string> = {
   stello_not_configured:'Billettkontrollen hos Stello er ikke klar ennå. Rombooking åpner når den er koblet til.',
+  stello_unavailable:'Billettkontrollen er midlertidig utilgjengelig. Prøv igjen senere.',
   booking_not_configured:'Rombooking er ikke åpnet ennå. Prøv igjen senere.',
-  invalid_ticket:'Billetten er ikke gyldig for dette arrangementet. Sjekk at du bruker din individuelle Stello billett-ID.',
+  invalid_ticket:'Billetten er ikke gyldig for dette arrangementet. Sjekk at du bruker din Stello-billettkode eller ID.',
   verify_again:'Billettbekreftelsen er utløpt eller endret. Bekreft billetten på nytt.',
   duplicate_ticket:'Samme billett kan ikke brukes for flere deltakere.',
   ticket_already_booked:'En av billettene er allerede registrert i en booking eller forespørsel. Kontakt arrangøren hvis dette ikke stemmer.',
@@ -12,7 +13,7 @@ const messages: Record<string, string> = {
   rate_limited:'Du har gjort mange forsøk. Vent inntil 15 minutter før du prøver igjen.',
   invalid_input:'Sjekk at alle påkrevde felt er fylt ut riktig.',
   unauthorized:'Tilgangen ble avvist. Kontroller administrasjonsnøkkelen.',
-  invalid_assignment:'Velg ventende forespørsler som til sammen fyller nøyaktig 3 eller 4 sengeplasser.',
+  invalid_assignment:'Velg ventende forespørsler som til sammen fyller nøyaktig 2, 3 eller 4 sengeplasser.',
   confirm_preferences:'Bekreft at billetter og romønsker er avklart, og skriv et saksnotat.',
   clarify_preferences:'Ulike eller uavklarte romønsker krever personlig avklaring og et tydelig saksnotat (minst 15 tegn).',
   note_required:'Skriv en begrunnelse på minst 5 tegn.',

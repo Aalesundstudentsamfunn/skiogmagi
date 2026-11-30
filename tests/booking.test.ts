@@ -21,13 +21,13 @@ function harness(overrides: NonNullable<Parameters<typeof createBookingService>[
   return {calls,request,payload,expire:()=>time+=1800001,revoke:()=>revoked=true};
 }
 test('automatic 3/4 groups verify every ticket and submit canonical identities',async()=>{
-  for(const n of [3,4]) {const h=harness();const result=await h.request('submit',await h.payload(n));assert.equal(result.status,200);const call=h.calls.find(c=>c[0]==='skiogmagi_create_booking');assert.ok(call);assert.equal(call[1].p_request.people.length,n);assert.equal(call[1].p_request.people[0].ticketId,'ticket-0');assert.ok(!JSON.stringify(call).includes('proof'));assert.match(result.headers.get('Cache-Control') ?? '',/no-store/);}
+  for(const n of [2,3,4]) {const h=harness();const result=await h.request('submit',await h.payload(n));assert.equal(result.status,200);const call=h.calls.find(c=>c[0]==='skiogmagi_create_booking');assert.ok(call);assert.equal(call[1].p_request.people.length,n);assert.equal(call[1].p_request.people[0].ticketId,'ticket-0');assert.ok(!JSON.stringify(call).includes('proof'));assert.match(result.headers.get('Cache-Control') ?? '',/no-store/);}
 });
-test('manual group of 1/2 needs only responsible ticket',async()=>{
-  for(const n of [1,2]) {const h=harness();const body=await h.payload(n,'manual');if(n===2){delete body.people[1].proof;delete body.people[1].reference;}assert.equal((await h.request('submit',body)).status,200);if(n===2)assert.equal(h.calls.find(c=>c[0]==='skiogmagi_create_booking')?.[1].p_request.people[1].ticketId,null);}
+test('manual groups require every ticket',async()=>{
+  const h=harness();const body=await h.payload(2,'manual');delete body.people[1].proof;delete body.people[1].reference;assert.equal((await h.request('submit',body)).status,400);
 });
 test('reject incorrect group sizes and missing consent',async()=>{
-  const h=harness();for(const [n,mode] of [[2,'automatic'],[3,'manual']] as const)assert.equal((await h.request('submit',await h.payload(n,mode))).status,400);
+  const h=harness();for(const [n,mode] of [[1,'automatic'],[3,'manual']] as const)assert.equal((await h.request('submit',await h.payload(n,mode))).status,400);
   const p=await h.payload();p.accepted=false;assert.equal((await h.request('submit',p)).status,400);
 });
 test('reject duplicate ticket ids',async()=>{const h=harness();const p=await h.payload();p.people[1]={...p.people[0]};assert.equal((await h.request('submit',p)).data.error,'duplicate_ticket');});
@@ -43,5 +43,23 @@ test('staff API requires secret and validates assignment ids',async()=>{
   assert.equal((await h.request('admin',{action:'assign',ids:['1'],roomType:3,note:'checked'}, {Authorization:`Bearer ${env.ROOM_ADMIN_TOKEN}`})).status,400);
 });
 test('reject cross-origin mutation',async()=>{const h=harness();assert.equal((await h.request('verify',{reference:'x'},{Origin:'https://evil.example'})).status,403);});
-test('reject malformed people and invalid phone numbers',async()=>{const h=harness();const p=await h.payload();p.people[0].phone='-------';assert.equal((await h.request('submit',p)).status,400);assert.equal((await h.request('submit',{...p,people:[null,...p.people.slice(1)]})).status,400);});
+test('reject malformed people and invalid phone numbers',async()=>{const h=harness();const p=await h.payload();p.people[1].phone='';assert.equal((await h.request('submit',p)).status,400);p.people[1].phone='-------';assert.equal((await h.request('submit',p)).status,400);assert.equal((await h.request('submit',{...p,people:[null,...p.people.slice(1)]})).status,400);});
 test('retries retain the request key and content fingerprint',async()=>{const h=harness();const p=await h.payload();await h.request('submit',p);await h.request('submit',p);const calls=h.calls.filter(c=>c[0]==='skiogmagi_create_booking');assert.equal(calls[0][1].p_request.requestKey,calls[1][1].p_request.requestKey);assert.equal(calls[0][1].p_request.requestHash,calls[1][1].p_request.requestHash);});
+
+
+test('Stello lookup uses canonical ticket ID and fails closed',async t=>{
+  const {verifyStelloTicket}=await import('../src/lib/booking/stello.ts');
+  const context={eventId:'event-code',env:{STELLO_API_KEY:'test-key'}};
+  let status=200, body:unknown={data:{id:'canonical-ticket',object:'ticket',valid:true}};
+  const calls:string[]=[];
+  t.mock.method(globalThis,'fetch',async (input: string | URL | Request,init?: RequestInit)=>{
+    calls.push(String(input));assert.equal(new Headers(init?.headers).get('authorization'),'Bearer test-key');
+    return new Response(JSON.stringify(body),{status});
+  });
+  assert.deepEqual(await verifyStelloTicket('abc1234',context),{ticketId:'canonical-ticket',eventId:'event-code',valid:true});
+  assert.match(calls[0],/events\/event-code\/tickets\/abc1234$/);
+  body={data:{id:'canonical-ticket',object:'ticket',valid:false}};assert.equal((await verifyStelloTicket('abc1234',context))?.valid,false);
+  status=404;assert.equal(await verifyStelloTicket('unknown',context),null);
+  status=503;await assert.rejects(()=>verifyStelloTicket('abc1234',context),/stello_unavailable/);
+  status=200;body={data:{id:'x'}};await assert.rejects(()=>verifyStelloTicket('abc1234',context),/stello_unavailable/);
+});

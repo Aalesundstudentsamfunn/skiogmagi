@@ -73,17 +73,17 @@ export function createBookingService(env: BookingEnv, dependencies: Dependencies
   async function submit(body: Record<string, unknown>) {
     requireConfig();
     if (typeof body.requestKey !== 'string' || !uuid.test(body.requestKey) || (body.mode !== 'automatic' && body.mode !== 'manual') || body.accepted !== true) throw new BookingError('invalid_input');
-    if (!Array.isArray(body.people) || !(body.mode === 'automatic' ? [3,4] : [1,2]).includes(body.people.length)) throw new BookingError('invalid_input');
+    if (!Array.isArray(body.people) || !(body.mode === 'automatic' ? [2,3,4] : [1,2]).includes(body.people.length)) throw new BookingError('invalid_input');
     if (!isRoomPreference(body.preference)) throw new BookingError('invalid_input');
     const people: BookingPerson[] = [];
     for (let i = 0; i < body.people.length; i++) {
       const source: unknown = body.people[i];
       if (!isRecord(source)) throw new BookingError('invalid_input');
       const person: BookingPerson = { firstname: text(source.firstname,100), lastname: text(source.lastname,100),
-        mail: text(source.mail ?? '',254,i===0), phone: text(source.phone ?? '',32,i===0), ticketId: null };
+        mail: text(source.mail ?? '',254,i===0), phone: text(source.phone ?? '',32), ticketId: null };
       if (person.mail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(person.mail)) throw new BookingError('invalid_input');
       if (person.phone && (!/^\+?[\d ()-]{7,32}$/.test(person.phone) || !/^\d{7,15}$/.test(person.phone.replace(/\D/g,'')))) throw new BookingError('invalid_input');
-      if (body.mode === 'automatic' || i === 0) {
+      {
         const proof = readProof(source.proof);
         person.ticketId = await checkTicket(source.reference);
         if (person.ticketId !== proof.ticketId) throw new BookingError('verify_again', 401);

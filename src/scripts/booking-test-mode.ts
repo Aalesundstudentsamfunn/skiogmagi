@@ -6,7 +6,7 @@ export async function showLocalTestMode() {
     const banner=document.createElement('aside');
     banner.className='booking-notice';
     banner.setAttribute('role','note');
-    banner.textContent='LOKAL TESTMODUS · Bruk TEST-001, TEST-002, TEST-003 osv. som ulike billetter. TEST-INVALID avvises. Det er 2 testrom av hver type. Alt lagres separat på denne maskinen.';
+    banner.textContent='LOKAL TESTMODUS · Ekte Stello-billetter kontrolleres. Bookinger og romkapasitet er kun testdata som lagres på denne maskinen; ingen rom bestilles i Supabase. Det er 2 testrom av hver type.';
     document.querySelector('.booking-shell')?.prepend(banner);
     return true;
   } catch {return false;}

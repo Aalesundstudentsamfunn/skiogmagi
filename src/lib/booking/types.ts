@@ -1,5 +1,5 @@
 export type BookingMode = 'automatic' | 'manual';
-export type RoomSize = 3 | 4;
+export type RoomSize = 2 | 3 | 4;
 export type RoomPreference = 'women' | 'men' | 'contact';
 export type BookingStatus = 'pending' | 'confirmed' | 'cancelled';
 export type BookingEnv = Record<string, string | boolean | undefined> & {
@@ -69,7 +69,7 @@ export type RpcCall =
 export type BookingRpc = (...call: RpcCall) => Promise<unknown>;
 
 export function isRoomSize(value: unknown): value is RoomSize {
-  return value === 3 || value === 4;
+  return value === 2 || value === 3 || value === 4;
 }
 
 export function isRoomPreference(value: unknown): value is RoomPreference {

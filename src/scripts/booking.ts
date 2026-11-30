@@ -24,7 +24,7 @@ const invalidate = () => { requestKey = crypto.randomUUID(); };
 async function availability() {
   try {
     const rooms = await api('availability');
-    for (const size of [3,4]) {
+    for (const size of [2,3,4]) {
       const room = rooms.find(room => Number(room.roomType) === size);
       const label = $(`[data-availability="${size}"]`);
       const available = room && room.remaining > 0;
@@ -33,7 +33,7 @@ async function availability() {
     }
   } catch {
     document.querySelectorAll('[data-availability]').forEach(el => { el.textContent = 'Kunne ikke hente ledige rom. Prøv igjen senere.'; });
-    for (const size of [3,4]) $<HTMLInputElement>(`input[name="choice"][value="${size}"]`).disabled = true;
+    for (const size of [2,3,4]) $<HTMLInputElement>(`input[name="choice"][value="${size}"]`).disabled = true;
   }
 }
 leadForm.addEventListener('submit', async event => {
@@ -67,8 +67,8 @@ function updatePeople() {
     const ticket = field.querySelector<HTMLElement>('[data-ticket-box]');
     const reference = field.querySelector<HTMLInputElement>('[data-reference]');
     if (ticket && reference) {
-      ticket.hidden = manual;
-      reference.required = active && !manual;
+      ticket.hidden = false;
+      reference.required = active;
     }
   });
   $<HTMLButtonElement>('#booking-submit').textContent = manual ? 'Send forespørsel om romplass' : 'Bekreft rombooking';
@@ -110,7 +110,7 @@ form.addEventListener('submit',async event => {
     };
     return {...person,...proofs.get(index+1)};
   });
-  if (people.some((person,index) => (choice!=='manual' || index===0) && !person.proof)) {
+  if (people.some((person,index) => !person.proof)) {
     error('Bekreft billetten til hver deltaker før du sender inn.'); return;
   }
   const preference = choice === 'manual' ? $<HTMLSelectElement>('#preference').value : 'contact';

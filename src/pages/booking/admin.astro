@@ -14,12 +14,12 @@ import '../../assets/styles/booking.css';
       <p id="admin-message" role="status" class="booking-notice" hidden></p>
       <section id="admin-workspace" hidden>
         <div class="mt-5 flex flex-wrap gap-3"><button id="admin-refresh" class="booking-secondary">Oppdater</button><button id="admin-logout" class="booking-secondary">Logg ut</button></div>
-        <p class="booking-notice">Velg ventende forespørsler som fyller et helt rom. Kontroller billetter for eventuelle ledsagere og avklar kjønn og romønsker med deltakerne. Tildelingen sender ingen e-post: kontakt hver romansvarlig etterpå. Romnummer fordeles separat på hotellet.</p>
+        <p class="booking-notice">Velg ventende forespørsler som fyller et helt rom. Avklar kjønn og romønsker med deltakerne. Tildelingen sender ingen e-post: kontakt hver romansvarlig etterpå. Romnummer fordeles separat på hotellet.</p>
         <p id="admin-capacity" class="mb-4"></p>
         <p id="admin-selected" aria-live="polite">Ingen forespørsler valgt.</p>
         <form id="admin-assignment" class="booking-section">
           <div class="booking-grid">
-            <label class="booking-field">Romtype<select id="admin-room"><option value="3">3-mannsrom</option><option value="4">4-mannsrom</option></select></label>
+            <label class="booking-field">Romtype<select id="admin-room"><option value="2">2-mannsrom</option><option value="3">3-mannsrom</option><option value="4">4-mannsrom</option></select></label>
             <label class="booking-field">Saksnotat / begrunnelse<textarea id="admin-note" rows="3" minlength="5" maxlength="2000" required placeholder="Hva er avklart med deltakerne?" /></label>
           </div>
           <label class="booking-consent"><input id="admin-checked" type="checkbox" required /><span>Jeg har kontrollert billettene og avklart romønsker og kjønn med deltakerne. Eventuell deling på tvers av ønsker er uttrykkelig avtalt.</span></label>

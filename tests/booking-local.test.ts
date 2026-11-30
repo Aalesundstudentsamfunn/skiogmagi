@@ -9,7 +9,8 @@ import { createLocalTestHandler, isLocalTestAllowed, TEST_ADMIN_TOKEN } from '..
 function setup(t: TestContext) {
   const filename=resolve('.booking-test',`test-${randomUUID()}.json`);
   t.after(()=>unlink(filename).catch(e=>{if(e.code!=='ENOENT')throw e;}));
-  const settings={isDev:true,env:{BOOKING_TEST_MODE:'true'},hostname:'localhost',clientAddress:'127.0.0.1',filename};
+  const settings={isDev:true,env:{BOOKING_TEST_MODE:'true',STELLO_EVENT_ID:'local-test'},hostname:'localhost',clientAddress:'127.0.0.1',filename,
+    verifyTicket:async (reference: string)=>({ticketId:reference.trim().toUpperCase(),eventId:'local-test',valid:/^TEST-\d{3,6}$/i.test(reference.trim())})};
   const make=()=>createLocalTestHandler(settings);
   let handler=make(),next=1000;
   const request=async(action: string,body?: unknown,admin=false)=>{
@@ -22,7 +23,7 @@ function setup(t: TestContext) {
     const people=[];
     for(let i=0;i<n;i++) {
       const reference=`TEST-${next++}`;
-      const proof=(mode==='automatic'||i===0)?(await request('verify',{reference})).data.proof:undefined;
+      const proof=(await request('verify',{reference})).data.proof;
       people.push({firstname:'Test',lastname:`Person ${i}`,mail:'test@example.no',phone:'+4712345678',reference,proof});
     }
     return {requestKey:randomUUID(),mode,people,preference:'women',accepted:true,note:'Test'};
@@ -41,7 +42,7 @@ test('local mode requires dev, explicit flag, local host AND local client',()=>{
 test('whole local flow: 3/4 rooms, 1+2 manual assignment, staff cancellation and reset',async t=>{
   const h=setup(t);
   assert.equal((await h.request('verify',{reference:'TEST-INVALID'})).status,422);
-  for(const n of [3,4]) {
+  for(const n of [2,3,4]) {
     const result=await h.request('submit',await h.payload(n));
     assert.equal(result.status,200);assert.equal(result.data.status,'confirmed');assert.equal(result.data.roomSize,n);
   }
@@ -66,7 +67,7 @@ test('whole local flow: 3/4 rooms, 1+2 manual assignment, staff cancellation and
   assert.equal((await h.request('reset',{})).status,401);
   assert.equal((await h.request('reset',{},true)).status,200);
   assert.deepEqual((await h.request('admin',undefined,true)).data,[]);
-  assert.deepEqual((await h.request('availability')).data.map((r: Availability)=>r.remaining),[2,2]);
+  assert.deepEqual((await h.request('availability')).data.map((r: Availability)=>r.remaining),[2,2,2]);
 });
 test('local persistence, retries and duplicate claims work across handler reloads',async t=>{
   const h=setup(t),payload=await h.payload(3);
@@ -83,4 +84,19 @@ test('parallel local reservations cannot overbook the last rooms',async t=>{
   assert.equal(responses.filter(r=>r.status===200).length,2);
   assert.equal(responses.filter(r=>r.data.error==='sold_out').length,1);
   assert.equal((await h.request('admin',undefined,true)).data.length,2);
+});
+
+
+test('local test mode uses Stello lookup by default and local storage',async t=>{
+  const filename=resolve('.booking-test',`test-${randomUUID()}.json`);
+  t.after(()=>unlink(filename).catch(e=>{if(e.code!=='ENOENT')throw e;}));
+  const requests:string[]=[];
+  t.mock.method(globalThis,'fetch',async (input: string | URL | Request)=>{
+    requests.push(String(input));
+    return Response.json({data:{id:'canonical-id',object:'ticket',valid:true}});
+  });
+  const handler=createLocalTestHandler({isDev:true,env:{BOOKING_TEST_MODE:'true',STELLO_EVENT_ID:'event',STELLO_API_KEY:'key'},hostname:'localhost',clientAddress:'127.0.0.1',filename});
+  const response=await handler(new Request('http://localhost:4321/api/booking/verify',{method:'POST',body:JSON.stringify({reference:'98J2362'})}));
+  assert.equal(response.status,200);assert.equal((await response.json()).valid,true);
+  assert.deepEqual(requests,['https://api.stello.no/v1/events/event/tickets/98J2362']);
 });

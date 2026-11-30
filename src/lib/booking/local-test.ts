@@ -1,7 +1,7 @@
 import { randomUUID, createHash, timingSafeEqual } from 'node:crypto';
 import { readFile, writeFile, mkdir, rename } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
-import type { AdminBooking, BookingEnv, BookingReceipt, RoomSize, RpcCall, StoredRequest } from './types.ts';
+import type { AdminBooking, BookingEnv, BookingReceipt, RoomSize, RpcCall, StoredRequest, VerifyTicket } from './types.ts';
 import { isRoomSize } from './types.ts';
 import { BookingError } from './errors.ts';
 import { createBookingService } from './service.ts';
@@ -29,7 +29,7 @@ interface LocalSettings {
 const queueKey = Symbol.for('skiogmagi.localBookingQueues');
 const globalState = globalThis as typeof globalThis & { [queueKey]?: Map<string, Promise<unknown>> };
 const queues = globalState[queueKey] ||= new Map<string, Promise<unknown>>();
-const empty = (): LocalState => ({ version:1, capacities:{3:2,4:2}, bookings:[], allocations:[], claims:{}, rates:{}, nextId:1, nextAllocation:1 });
+const empty = (): LocalState => ({ version:1, capacities:{2:2,3:2,4:2}, bookings:[], allocations:[], claims:{}, rates:{}, nextId:1, nextAllocation:1 });
 const receipt = (booking: LocalBooking): BookingReceipt => ({reference:booking.reference,status:booking.status,groupSize:booking.groupSize,roomSize:booking.roomSize});
 const remaining = (state: LocalState, size: RoomSize) => Math.max(0,state.capacities[size]-state.allocations.filter(a=>a.roomSize===size).length);
 function fail(code: string): never { throw new BookingError(code, 409); }
@@ -43,9 +43,10 @@ export function createLocalStore(filename: string) {
       let state: LocalState;
       try {state=JSON.parse(await readFile(filename,'utf8'));}
       catch(e) {if((e as NodeJS.ErrnoException).code!=='ENOENT')throw e;state=empty();}
+      state.capacities[2] ??= 2;
       let result: unknown;
       if(name==='reset') {state=empty();result={ok:true};}
-      else if(name==='skiogmagi_availability') return ([3,4] as const).map(size=>({roomType:size,remaining:remaining(state,size)}));
+      else if(name==='skiogmagi_availability') return ([2,3,4] as const).map(size=>({roomType:size,remaining:remaining(state,size)}));
       else if(name==='skiogmagi_admin_list') return state.bookings.slice().reverse();
       else if(name==='skiogmagi_rate_limit') {
         const now=Date.now();
@@ -111,15 +112,14 @@ export function isLocalTestAllowed({isDev,env,hostname,clientAddress}: LocalSett
     && ['127.0.0.1','::1','::ffff:127.0.0.1'].includes(clientAddress);
 }
 
-export function createLocalTestHandler({isDev,env,hostname,clientAddress,filename}: LocalSettings & { filename: string }) {
+export function createLocalTestHandler({isDev,env,hostname,clientAddress,filename,verifyTicket}: LocalSettings & { filename: string; verifyTicket?: VerifyTicket }) {
   if(!isLocalTestAllowed({isDev,env,hostname,clientAddress}))throw new Error('Local booking test mode is not allowed');
   const localEnv={...env,BOOKING_TOKEN_SECRET:'skiogmagi-local-proof-secret-for-test-mode-only',
-    STELLO_EVENT_ID:'local-booking-test',ROOM_ADMIN_TOKEN:TEST_ADMIN_TOKEN};
+    ROOM_ADMIN_TOKEN:TEST_ADMIN_TOKEN};
   const rpc=createLocalStore(filename);
   const handler=createBookingService(localEnv,{
     rpc,
-    verifyTicket:async reference=>({ticketId:reference.trim().toUpperCase(),eventId:localEnv.STELLO_EVENT_ID,
-      valid:/^TEST-\d{3,6}$/i.test(reference.trim())}),
+    ...(verifyTicket ? {verifyTicket} : {}),
   });
   return async (request: Request)=>{
     const action=new URL(request.url).pathname.split('/').filter(Boolean).at(-1);

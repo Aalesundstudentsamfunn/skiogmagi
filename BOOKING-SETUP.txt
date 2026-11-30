@@ -1,3 +1,13 @@
+LOKAL TEST MED EKTE STELLO-BILLETTER
+Sett BOOKING_TEST_MODE=true i .env, og start npm run dev på nytt. Åpne /booking/ på localhost. Ekte Stello-billetter kontrolleres mot STELLO_EVENT_ID og STELLO_API_KEY. Rom og bookinger er kun lokale testdata; Supabase brukes ikke. Det finnes 2 testrom av hver type. Admin på /booking/admin/ bruker lokal testnøkkel skiogmagi-local-test-admin-1234567890 og kan nullstille testdata. Modusen virker kun i utvikling på localhost. Sett flagget til false for vanlig oppsett, som krever Supabase og hemmeligheter.
+
+Tidligere notater under er historiske; henvisninger til TEST-billetter og simulert Stello gjelder ikke lenger.
+
+OPPDATERING 30. NOVEMBER 2026
+Koden støtter 2-, 3- og 4-mannsrom og krever telefon og billett for alle, også i manuelle forespørsler. Stello-oppslaget bruker STELLO_API_KEY med events:read og Ticket lookup, samt STELLO_EVENT_ID. Koden må konfigureres og testes med ekte billetter før åpning. Stello oppgir ikke billettinnehaverens identitet: billettkoden alene beviser ikke hvem som bruker den.
+Databaseendringen er kjørt i Supabase. Kapasiteten er 23/38/32 rom for 2/3/4 personer (288 plasser). Ingen publisering er gjort.
+Avsnittene nedenfor er historiske og enkelte beskrivelser er nå utdaterte.
+
 LOKAL TESTMODUS ER AKTIVERT
 Start npm run dev og åpne http://localhost:4321/booking/ (bruk porten terminalen viser).
 BOOKING_TEST_MODE=true er lagret i lokal .env. Modusen krever Astro dev OG localhost/loopback; den er sperret i produksjonsbygg og ved tilgang fra andre maskiner.

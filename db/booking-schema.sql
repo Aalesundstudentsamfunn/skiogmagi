@@ -49,7 +49,7 @@ create function public.skiogmagi_availability() returns jsonb
 language sql security invoker set search_path='' as $$
   select coalesce(jsonb_agg(jsonb_build_object('roomType',o.room_type,
     'remaining',greatest(0,o.capacity-(select count(*) from skiogmagi.room_allocation a where a.room_type=o.id)))), '[]'::jsonb)
-  from skiogmagi.oversikt o where o.room_type in (3,4)
+  from skiogmagi.oversikt o where o.room_type in (2,3,4)
 $$;
 
 create function public.skiogmagi_rate_limit(p_bucket text) returns boolean
@@ -80,7 +80,7 @@ begin
   end if;
   n := jsonb_array_length(p_request->'people');
   if mode is null or mode not in ('automatic','manual') or n not between 1 and 4
-    or (mode='automatic' and n not in (3,4)) or (mode='manual' and n not in (1,2)) then
+    or (mode='automatic' and n not in (2,3,4)) or (mode='manual' and n not in (1,2)) then
     raise exception 'invalid_booking';
   end if;
   if p_request->>'preference' is null or p_request->>'preference' not in ('women','men','contact') then raise exception 'invalid_booking'; end if;
@@ -94,7 +94,7 @@ begin
     p_request->>'note',(p_request->>'requestKey')::uuid,p_request->>'requestHash',allocation) returning * into b;
   for person in select value from jsonb_array_elements(p_request->'people') loop
     i := i+1;
-    if (mode='automatic' or i=1) and coalesce(person->>'ticketId','')='' then raise exception 'unverified_ticket'; end if;
+    if coalesce(person->>'ticketId','')='' then raise exception 'unverified_ticket'; end if;
     if nullif(person->>'ticketId','') is not null then
       if exists(select 1 from skiogmagi.ticket_claim where ticket_id=person->>'ticketId') then raise exception 'ticket_already_booked'; end if;
       insert into skiogmagi.ticket_claim values(person->>'ticketId',b.id);
@@ -122,7 +122,7 @@ language plpgsql security invoker set search_path='' as $$
 declare n integer; k integer; preferences integer; contact boolean; o skiogmagi.oversikt; allocation bigint;
 begin
   perform pg_advisory_xact_lock(190112026);
-  if p_room_type is null or p_room_type not in (3,4) or coalesce(cardinality(p_ids),0) not between 1 and 4 then raise exception 'invalid_assignment'; end if;
+  if p_room_type is null or p_room_type not in (2,3,4) or coalesce(cardinality(p_ids),0) not between 1 and 4 then raise exception 'invalid_assignment'; end if;
   select count(*),sum(group_size),count(distinct room_preference),bool_or(room_preference='contact')
     into k,n,preferences,contact from skiogmagi.booking where id=any(p_ids) and status='pending';
   if k <> cardinality(p_ids) or n <> p_room_type then raise exception 'invalid_assignment'; end if;
