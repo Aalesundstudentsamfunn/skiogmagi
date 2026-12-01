@@ -24,16 +24,13 @@
 .booking-grid { display: grid; gap: 1rem; }
 .booking-notice { border: 1px solid #9ddbff55; border-radius: .8rem; padding: 1rem; margin-block: 1.3rem; background: #13395960; }
 .booking-error { border-color: #ffbbbd; background: #6d1e35bb; }
-/* One stage for loading, countdown and the ticket step, so the page does not jump between them. */
+/* One stage for loading, waiting and the ticket step, so the page does not jump between them. */
 .booking-stage { display: grid; min-height: 22rem; }
 .booking-waiting { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.5rem; text-align: center; transition: opacity .15s ease; }
 .booking-leaving { opacity: 0; }
 /* A fixed height keeps the snowflake still while the text below it changes. */
-.booking-waiting-text { height: 7.5rem; color: #ffffffb8; font-size: .9rem; }
-.booking-countdown { display: flex; justify-content: center; gap: 1.5rem; }
-.booking-countdown span { display: flex; min-width: 4rem; flex-direction: column; align-items: center; gap: .25rem; }
-.booking-countdown strong { color: white; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 2.25rem; font-variant-numeric: tabular-nums; line-height: 1.2; }
-.booking-countdown small { font-size: .75rem; letter-spacing: .08em; }
+.booking-waiting-text { height: 4.5rem; color: #ffffffb8; font-size: .9rem; }
+.booking-waiting-title { text-wrap: balance; color: white; font-size: clamp(.9rem, 3.8vw, 1.125rem); font-weight: 600; }
 .booking-snowflake { width: 7rem; height: 7rem; flex-shrink: 0; fill: #f4fbff; filter: drop-shadow(0 0 6px #7fd4ff) drop-shadow(0 0 18px #3bb4ff99); animation: booking-spin 6s linear infinite; }
 .booking-fade { animation: booking-fade .3s ease both; }
 @keyframes booking-spin { to { transform: rotate(360deg); } }

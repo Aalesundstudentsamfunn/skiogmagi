@@ -4,7 +4,6 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { createBookingService } from '../src/lib/booking/service.ts';
 import { openingStatus, parseOpensAt } from '../src/lib/booking/opening.ts';
-import { remainingParts } from '../src/scripts/booking-opening.ts';
 const env={BOOKING_ENABLED:'true',BOOKING_TOKEN_SECRET:'test-secret-'.repeat(4),STELLO_EVENT_ID:'ski-2027',ROOM_ADMIN_TOKEN:'admin-'.repeat(8)};
 function harness(overrides: NonNullable<Parameters<typeof createBookingService>[1]> = {}) {
   const calls: RpcCall[]=[];let time=1000000;let revoked=false;
@@ -91,13 +90,6 @@ test('server clock opens verification exactly at the opening time',async()=>{
   const verify=()=>handler(new Request('https://skiogmagi.no/api/booking/verify',{method:'POST',body:JSON.stringify({reference:'x'})}));
   assert.equal((await verify()).status,403);
   time=opens;assert.equal((await verify()).status,200);
-});
-test('countdown shows days, hours and minutes, then hours, minutes and seconds under a day',()=>{
-  const day=86400000;
-  for(const [left,expected] of [
-    [2*day+16*60000+49000,'02 dager 00 timer 16 min'],[day+3600000,'01 dag 01 time 00 min'],[day,'01 dag 00 timer 00 min'],
-    [day-1000,'23 timer 59 min 59 sek'],[3600000+61000,'01 time 01 min 01 sek'],[999,'00 timer 00 min 01 sek'],[-5000,'00 timer 00 min 00 sek'],
-  ] as const)assert.equal(remainingParts(left).flat().join(' '),expected,String(left));
 });
 test('Supabase secret key is sent as apikey only',async()=>{
   const sent: Headers[]=[];
