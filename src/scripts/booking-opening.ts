@@ -1,0 +1,55 @@
+import type { OpeningStatus } from '../lib/booking/types.ts';
+import { api } from './booking-api.ts';
+
+const pad = (value: number) => String(value).padStart(2, '0');
+function remainingText(milliseconds: number) {
+  const total = Math.max(0, Math.ceil(milliseconds / 1000));
+  const days = Math.floor(total / 86400);
+  const clock = [Math.floor(total / 3600) % 24, Math.floor(total / 60) % 60, total % 60].map(pad).join(':');
+  return days ? `${days} ${days === 1 ? 'dag' : 'dager'} ${clock}` : clock;
+}
+
+// The server decides when booking opens. The countdown follows its clock, not the device's,
+// and the ticket step stays hidden until the server reports that booking is open.
+export function watchOpening(first: Promise<OpeningStatus>) {
+  const element = (id: string) => document.getElementById(id) as HTMLElement;
+  const ticketStep = element('ticket-step');
+  const notice = element('booking-closed');
+  const message = element('booking-closed-message');
+  const countdown = element('booking-countdown');
+  let poll: number | undefined;
+  let ticker: number | undefined;
+  let deadline = 0;
+  const say = (text: string) => { if (message.textContent?.trim() !== text) message.textContent = text; };
+  const render = () => { countdown.textContent = remainingText(deadline - performance.now()); };
+  const stop = () => { window.clearInterval(ticker); ticker = undefined; countdown.hidden = true; };
+  const checkIn = (milliseconds: number) => {
+    window.clearTimeout(poll);
+    poll = window.setTimeout(() => void check(api('status')), milliseconds);
+  };
+  async function check(request: Promise<OpeningStatus>) {
+    try {
+      const status = await request;
+      if (!ticketStep.hidden) return;
+      if (status.enabled) {
+        window.clearTimeout(poll); stop(); notice.hidden = true; ticketStep.hidden = false;
+      } else if (!status.opensAt) {
+        window.clearTimeout(poll); stop(); say('Rombooking er ikke åpnet ennå. Kom tilbake senere.');
+      } else {
+        const remaining = Date.parse(status.opensAt) - status.serverTime;
+        deadline = performance.now() + remaining;
+        say(`Rombookingen åpner ${status.opensAtNorway} (norsk tid). Siden åpner av seg selv.`);
+        countdown.hidden = false; render(); ticker ??= window.setInterval(render, 250);
+        // Check again at the opening time, and at least once a minute in case it changes.
+        checkIn(Math.min(Math.max(remaining, 500), 60000));
+      }
+    } catch {
+      if (!ticketStep.hidden) return;
+      say('Kunne ikke sjekke om rombookingen er åpen. Prøver igjen …');
+      checkIn(5000);
+    }
+  }
+  // Timers can lag in background tabs and on sleeping devices.
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && ticker !== undefined) void check(api('status')); });
+  void check(first);
+}

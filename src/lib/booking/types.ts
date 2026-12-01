@@ -4,6 +4,7 @@ export type RoomPreference = 'women' | 'men' | 'contact';
 export type BookingStatus = 'pending' | 'confirmed' | 'cancelled';
 export type BookingEnv = Record<string, string | boolean | undefined> & {
   BOOKING_ENABLED?: string;
+  BOOKING_OPENS_AT?: string;
   BOOKING_TOKEN_SECRET?: string;
   ROOM_ADMIN_TOKEN?: string;
   STELLO_EVENT_ID?: string;
@@ -11,8 +12,13 @@ export type BookingEnv = Record<string, string | boolean | undefined> & {
   SUPABASE_SECRET_KEY?: string;
 };
 
-// Closed unless explicitly opened, so a missing or misspelled value cannot accept bookings.
-export const isBookingEnabled = (env: BookingEnv) => env.BOOKING_ENABLED === 'true';
+export interface OpeningStatus {
+  enabled: boolean;
+  serverTime: number;
+  opensAt: string | null;
+  opensAtNorway: string | null;
+  configError: 'invalid_opens_at' | null;
+}
 
 export interface PersonInput {
   firstname: string;

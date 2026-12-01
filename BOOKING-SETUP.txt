@@ -1,5 +1,8 @@
 OPPDATERING 1. DESEMBER 2026
 Bookingen er stengt til servervariabelen BOOKING_ENABLED er satt til true (nøyaktig skrevet slik). Når den er stengt, avvises billettkontroll og innsending, og /booking/ viser at bookingen ikke er åpnet. Oversikten over ledige rom og admin virker fortsatt. Lokal testmodus er alltid åpen. Sett variabelen i Netlify og publiser på nytt for å åpne eller stenge.
+Åpningstidspunkt (valgfritt): sett BOOKING_ENABLED=true og BOOKING_OPENS_AT, for eksempel 2026-12-10T18:00:00+01:00 (eksempeltid). Tidssonen må være med: +01:00 er norsk vintertid, +02:00 sommertid. Publiser i god tid; serveren åpner bookingen på tidspunktet uten ny publisering, og siden teller ned. Kontroller etter publisering at opensAtNorway i /api/booking/status viser riktig norsk tid. En ugyldig verdi holder bookingen stengt (configError: invalid_opens_at).
+Hver billett slås opp hos Stello to ganger: ved bekreftelse og igjen ved innsending. Det andre oppslaget er med vilje, slik at en billett som refunderes eller trekkes tilbake mens beviset fortsatt er gyldig, ikke kan bookes. Det dobler trafikken mot Stello: å fylle alle 93 rom krever minst 576 oppslag (minst 9 minutter ved 60 per minutt, som Stello har foreslått i sin beta-dokumentasjon).
+Begrensning: 60 forespørsler per IP-adresse per minutt (funksjonen skiogmagi_rate_limit må oppdateres i Supabase). Ved sperre, enten fra oss eller Stello, viser siden en nedtelling i sekunder til man kan prøve igjen.
 SUPABASE_SERVICE_ROLE_KEY er erstattet av SUPABASE_SECRET_KEY, en Supabase-hemmelig nøkkel (sb_secret_...) som kun sendes i apikey-headeren.
 
 LOKAL TEST MED EKTE STELLO-BILLETTER
@@ -80,6 +83,7 @@ Se .env.example. Fyll inn servervariabler lokalt og i Netlify:
 SUPABASE_URL=https://oyqsajjkrjiwtlktvdlg.supabase.co
 SUPABASE_SECRET_KEY=<Supabase-hemmelig nøkkel, sb_secret_...>
 BOOKING_ENABLED=false
+BOOKING_OPENS_AT=<valgfritt åpningstidspunkt med tidssone>
 STELLO_EVENT_ID=<riktig Stello-arrangement>
 BOOKING_TOKEN_SECRET=<egen tilfeldig hemmelighet, minst 32 tegn>
 ROOM_ADMIN_TOKEN=<annen tilfeldig hemmelighet, minst 32 tegn>

@@ -1,4 +1,4 @@
-import type { AdminAction, AdminBooking, Availability, BookingReceipt, BookingSubmission, TicketProof } from '../lib/booking/types.ts';
+import type { AdminAction, AdminBooking, Availability, BookingReceipt, BookingSubmission, OpeningStatus, TicketProof } from '../lib/booking/types.ts';
 
 const messages: Record<string, string> = {
   stello_not_configured:'Billettkontrollen hos Stello er ikke klar ennå. Rombooking åpner når den er koblet til.',
@@ -11,7 +11,8 @@ const messages: Record<string, string> = {
   ticket_already_booked:'En av billettene er allerede registrert i en booking eller forespørsel. Kontakt arrangøren hvis dette ikke stemmer.',
   sold_out:'Denne romtypen ble akkurat fullbooket. Velg en annen romtype, eller send en manuell forespørsel.',
   idempotency_conflict:'Innholdet ble endret etter innsending. Last siden på nytt og kontakt arrangøren hvis du er usikker på om bookingen ble lagret.',
-  rate_limited:'Du har gjort mange forsøk. Vent inntil 15 minutter før du prøver igjen.',
+  rate_limited:'Det er mange forsøk fra nettverket ditt akkurat nå. Vent til nedtellingen er ferdig før du prøver igjen.',
+  stello_busy:'Mange booker akkurat nå. Vent til nedtellingen er ferdig før du prøver igjen.',
   invalid_input:'Sjekk at alle påkrevde felt er fylt ut riktig.',
   unauthorized:'Tilgangen ble avvist. Kontroller administrasjonsnøkkelen.',
   invalid_assignment:'Velg ventende forespørsler som til sammen fyller nøyaktig 2, 3 eller 4 sengeplasser.',
@@ -21,10 +22,12 @@ const messages: Record<string, string> = {
 };
 export class BookingApiError extends Error {
   readonly code: string;
+  readonly retryAfter?: number;
 
-  constructor(code: string) {
+  constructor(code: string, retryAfter?: number) {
     super(code);
     this.code = code;
+    this.retryAfter = retryAfter;
   }
 }
 
@@ -32,7 +35,7 @@ export const errorMessage = (error: unknown) =>
   (error instanceof BookingApiError && messages[error.code])
   || 'Kunne ikke fullføre forespørselen. Prøv igjen med de samme opplysningene. Ta kontakt hvis problemet fortsetter.';
 
-export function api(action: 'status'): Promise<{ testMode: boolean; enabled: boolean }>;
+export function api(action: 'status'): Promise<OpeningStatus & { testMode: boolean }>;
 export function api(action: 'availability'): Promise<Availability[]>;
 export function api(action: 'verify', body: { reference: string }): Promise<TicketProof>;
 export function api(action: 'submit', body: BookingSubmission): Promise<BookingReceipt>;
@@ -50,7 +53,8 @@ export async function api(action: string, body?: unknown, token?: string): Promi
   const data: unknown = await response.json();
   if (!response.ok) {
     const code = data && typeof data === 'object' && 'error' in data ? data.error : undefined;
-    throw new BookingApiError(typeof code === 'string' ? code : 'service_unavailable');
+    const wait = data && typeof data === 'object' && 'retryAfter' in data ? data.retryAfter : undefined;
+    throw new BookingApiError(typeof code === 'string' ? code : 'service_unavailable', typeof wait === 'number' ? wait : undefined);
   }
   return data;
 }

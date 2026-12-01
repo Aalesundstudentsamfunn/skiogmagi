@@ -51,8 +51,8 @@ export function createLocalStore(filename: string) {
       else if(name==='skiogmagi_rate_limit') {
         const now=Date.now();
         for(const [key,value] of Object.entries(state.rates)) if(value.expires<now)delete state.rates[key];
-        const rate=state.rates[args.p_bucket] ||= {attempts:0,expires:now+900000};
-        result=++rate.attempts<=40;
+        const rate=state.rates[args.p_bucket] ||= {attempts:0,expires:now+60000};
+        result=++rate.attempts<=60;
       } else if(name==='skiogmagi_create_booking') {
         const p=args.p_request;
         const existing=state.bookings.find(b=>b.requestKey===p.requestKey);
@@ -114,7 +114,7 @@ export function isLocalTestAllowed({isDev,env,hostname,clientAddress}: LocalSett
 
 export function createLocalTestHandler({isDev,env,hostname,clientAddress,filename,verifyTicket}: LocalSettings & { filename: string; verifyTicket?: VerifyTicket }) {
   if(!isLocalTestAllowed({isDev,env,hostname,clientAddress}))throw new Error('Local booking test mode is not allowed');
-  const localEnv={...env,BOOKING_ENABLED:'true',BOOKING_TOKEN_SECRET:'skiogmagi-local-proof-secret-for-test-mode-only',
+  const localEnv={...env,BOOKING_ENABLED:'true',BOOKING_OPENS_AT:'',BOOKING_TOKEN_SECRET:'skiogmagi-local-proof-secret-for-test-mode-only',
     ROOM_ADMIN_TOKEN:TEST_ADMIN_TOKEN};
   const rpc=createLocalStore(filename);
   const handler=createBookingService(localEnv,{

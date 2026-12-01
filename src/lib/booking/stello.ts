@@ -17,6 +17,10 @@ export const verifyStelloTicket: VerifyTicket = async (reference, { eventId, env
   }
   if (response.status === 404) return null;
   if (response.status === 409) return null;
+  if (response.status === 429) {
+    const wait = Number(response.headers.get('Retry-After'));
+    throw new BookingError('stello_busy', 429, Number.isInteger(wait) && wait > 0 ? wait : 10);
+  }
   if (!response.ok) throw new BookingError('stello_unavailable', 503);
   let body: unknown;
   try { body = await response.json(); } catch { throw new BookingError('stello_unavailable', 503); }
