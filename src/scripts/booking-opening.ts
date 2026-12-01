@@ -2,11 +2,17 @@ import type { OpeningStatus } from '../lib/booking/types.ts';
 import { api } from './booking-api.ts';
 
 const pad = (value: number) => String(value).padStart(2, '0');
-function remainingText(milliseconds: number) {
+// Days, hours and minutes while a day or more remains, then hours, minutes and seconds.
+export function remainingParts(milliseconds: number): Array<[value: string, unit: string]> {
   const total = Math.max(0, Math.ceil(milliseconds / 1000));
   const days = Math.floor(total / 86400);
-  const clock = [Math.floor(total / 3600) % 24, Math.floor(total / 60) % 60, total % 60].map(pad).join(':');
-  return days ? `${days} ${days === 1 ? 'dag' : 'dager'} ${clock}` : clock;
+  const hours = Math.floor(total / 3600) % 24;
+  const minutes = Math.floor(total / 60) % 60;
+  const hourPart: [string, string] = [pad(hours), hours === 1 ? 'time' : 'timer'];
+  const minutePart: [string, string] = [pad(minutes), 'min'];
+  return days
+    ? [[pad(days), days === 1 ? 'dag' : 'dager'], hourPart, minutePart]
+    : [hourPart, minutePart, [pad(total % 60), 'sek']];
 }
 
 // The server decides when booking opens. The countdown follows its clock, not the device's,
@@ -24,7 +30,10 @@ export function watchOpening(first: Promise<OpeningStatus>) {
   let deadline = 0;
   let opened = false;
   const say = (text: string) => { if (message.textContent?.trim() !== text) message.textContent = text; };
-  const render = () => { countdown.textContent = remainingText(deadline - performance.now()); };
+  const render = () => remainingParts(deadline - performance.now()).forEach(([value, unit], index) => {
+    const [number, label] = countdown.children[index].children;
+    number.textContent = value; label.textContent = unit;
+  });
   const stop = () => { window.clearInterval(ticker); ticker = undefined; countdown.hidden = true; };
   // Replace the loading text under the snowflake.
   const showNotice = () => { loading.hidden = true; notice.hidden = false; };
@@ -47,7 +56,7 @@ export function watchOpening(first: Promise<OpeningStatus>) {
         const remaining = Date.parse(status.opensAt) - status.serverTime;
         deadline = performance.now() + remaining;
         showNotice();
-        say(`Rombookingen åpner ${status.opensAtNorway} (norsk tid). Siden åpner av seg selv.`);
+        say('');
         countdown.hidden = false; render(); ticker ??= window.setInterval(render, 250);
         // Check again at the opening time, and at least once a minute in case it changes.
         checkIn(Math.min(Math.max(remaining, 500), 60000));

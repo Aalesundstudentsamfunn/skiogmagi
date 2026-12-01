@@ -45,13 +45,20 @@ import "../assets/styles/booking.css";
               <p>Drysser litt magi på rombookingen …</p>
             </div>
             <div id="booking-closed" class="booking-fade" hidden>
-              <p
+              <div
                 id="booking-countdown"
                 role="timer"
+                aria-label="Tid til rombookingen åpner"
                 hidden
                 class="booking-countdown"
               >
-              </p>
+                {[0, 1, 2].map(() => (
+                  <span>
+                    <strong />
+                    <small />
+                  </span>
+                ))}
+              </div>
               <p id="booking-closed-message" role="status"></p>
             </div>
           </div>
