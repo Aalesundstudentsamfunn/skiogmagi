@@ -24,6 +24,18 @@
 .booking-grid { display: grid; gap: 1rem; }
 .booking-notice { border: 1px solid #9ddbff55; border-radius: .8rem; padding: 1rem; margin-block: 1.3rem; background: #13395960; }
 .booking-error { border-color: #ffbbbd; background: #6d1e35bb; }
+/* One stage for loading, countdown and the ticket step, so the page does not jump between them. */
+.booking-stage { display: grid; min-height: 22rem; }
+.booking-waiting { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.5rem; text-align: center; transition: opacity .15s ease; }
+.booking-leaving { opacity: 0; }
+/* A fixed height keeps the snowflake still while the text below it changes. */
+.booking-waiting-text { height: 7.5rem; color: #ffffffb8; font-size: .9rem; }
+.booking-countdown { margin-bottom: .75rem; color: white; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 2.25rem; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.2; }
+.booking-snowflake { width: 7rem; height: 7rem; flex-shrink: 0; fill: #f4fbff; filter: drop-shadow(0 0 6px #7fd4ff) drop-shadow(0 0 18px #3bb4ff99); animation: booking-spin 6s linear infinite; }
+.booking-fade { animation: booking-fade .3s ease both; }
+@keyframes booking-spin { to { transform: rotate(360deg); } }
+@keyframes booking-fade { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .booking-snowflake, .booking-fade { animation: none; } .booking-waiting { transition: none; } }
 .booking-consent { display: flex; align-items: start; gap: .8rem; margin-block: 1.5rem; font-size: .85rem; color: #ffffffc9; }
 .booking-consent input { margin-top: .2rem; flex-shrink: 0; }
 .booking-admin-card { border: 1px solid #ffffff40; border-radius: .8rem; padding: 1.2rem; margin-top: 1rem; overflow-wrap: anywhere; }

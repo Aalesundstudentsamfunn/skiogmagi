@@ -14,15 +14,20 @@ function remainingText(milliseconds: number) {
 export function watchOpening(first: Promise<OpeningStatus>) {
   const element = (id: string) => document.getElementById(id) as HTMLElement;
   const ticketStep = element('ticket-step');
+  const waiting = element('booking-waiting');
+  const loading = element('booking-loading');
   const notice = element('booking-closed');
   const message = element('booking-closed-message');
   const countdown = element('booking-countdown');
   let poll: number | undefined;
   let ticker: number | undefined;
   let deadline = 0;
+  let opened = false;
   const say = (text: string) => { if (message.textContent?.trim() !== text) message.textContent = text; };
   const render = () => { countdown.textContent = remainingText(deadline - performance.now()); };
   const stop = () => { window.clearInterval(ticker); ticker = undefined; countdown.hidden = true; };
+  // Replace the loading text under the snowflake.
+  const showNotice = () => { loading.hidden = true; notice.hidden = false; };
   const checkIn = (milliseconds: number) => {
     window.clearTimeout(poll);
     poll = window.setTimeout(() => void check(api('status')), milliseconds);
@@ -30,21 +35,26 @@ export function watchOpening(first: Promise<OpeningStatus>) {
   async function check(request: Promise<OpeningStatus>) {
     try {
       const status = await request;
-      if (!ticketStep.hidden) return;
+      if (opened) return;
       if (status.enabled) {
-        window.clearTimeout(poll); stop(); notice.hidden = true; ticketStep.hidden = false;
+        opened = true; window.clearTimeout(poll); window.clearInterval(ticker); ticker = undefined;
+        // Fade the snowflake out, then the ticket step fades in where it was.
+        waiting.classList.add('booking-leaving');
+        window.setTimeout(() => { waiting.hidden = true; ticketStep.hidden = false; }, 150);
       } else if (!status.opensAt) {
-        window.clearTimeout(poll); stop(); say('Rombooking er ikke åpnet ennå. Kom tilbake senere.');
+        window.clearTimeout(poll); stop(); showNotice(); say('Rombooking er ikke åpnet ennå. Kom tilbake senere.');
       } else {
         const remaining = Date.parse(status.opensAt) - status.serverTime;
         deadline = performance.now() + remaining;
+        showNotice();
         say(`Rombookingen åpner ${status.opensAtNorway} (norsk tid). Siden åpner av seg selv.`);
         countdown.hidden = false; render(); ticker ??= window.setInterval(render, 250);
         // Check again at the opening time, and at least once a minute in case it changes.
         checkIn(Math.min(Math.max(remaining, 500), 60000));
       }
     } catch {
-      if (!ticketStep.hidden) return;
+      if (opened) return;
+      showNotice();
       say('Kunne ikke sjekke om rombookingen er åpen. Prøver igjen …');
       checkIn(5000);
     }

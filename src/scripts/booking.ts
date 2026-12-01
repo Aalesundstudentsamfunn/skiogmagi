@@ -142,7 +142,7 @@ form.addEventListener('submit',async event => {
   $<HTMLButtonElement>('#booking-submit').textContent='Registrerer …';
   try {
     const result=await api('submit',payload);
-    form.hidden=true; $('#ticket-step').hidden=true;
+    form.hidden=true; $('#booking-stage').hidden=true;
     const confirmed=result.status==='confirmed';
     $('#receipt-title').textContent=confirmed?'Rommet er booket!':'Vi har mottatt romønsket ditt';
     $('#receipt-message').textContent=confirmed?`Romplass for ${result.groupSize} personer er bekreftet på et ${result.roomSize || result.groupSize}-mannsrom. Du er romansvarlig og kontaktperson.`:

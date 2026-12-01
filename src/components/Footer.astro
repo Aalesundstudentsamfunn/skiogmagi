@@ -4,7 +4,8 @@ import { Icon } from "astro-icon/components";
 const year = new Date().getFullYear();
 ---
 
-<footer class="relative overflow-hidden text-white mt-auto">
+<!-- isolate keeps the -z-10 background inside the footer; the dark base keeps its translucent gradient dark. -->
+<footer class="relative isolate overflow-hidden bg-[#0b0f1a] text-white mt-auto">
   <MagicBackground showTopRule />
   <div class="mx-auto w-full max-w-6xl px-6 pt-10 pb-[calc(2.5rem+env(safe-area-inset-bottom))]">
     <div class="flex flex-col items-center justify-between gap-6 sm:flex-row">
