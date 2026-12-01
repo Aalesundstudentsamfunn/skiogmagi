@@ -114,7 +114,7 @@ export function isLocalTestAllowed({isDev,env,hostname,clientAddress}: LocalSett
 
 export function createLocalTestHandler({isDev,env,hostname,clientAddress,filename,verifyTicket}: LocalSettings & { filename: string; verifyTicket?: VerifyTicket }) {
   if(!isLocalTestAllowed({isDev,env,hostname,clientAddress}))throw new Error('Local booking test mode is not allowed');
-  const localEnv={...env,BOOKING_TOKEN_SECRET:'skiogmagi-local-proof-secret-for-test-mode-only',
+  const localEnv={...env,BOOKING_ENABLED:'true',BOOKING_TOKEN_SECRET:'skiogmagi-local-proof-secret-for-test-mode-only',
     ROOM_ADMIN_TOKEN:TEST_ADMIN_TOKEN};
   const rpc=createLocalStore(filename);
   const handler=createBookingService(localEnv,{

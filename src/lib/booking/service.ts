@@ -1,5 +1,5 @@
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
-import { isRoomPreference, isRoomSize } from './types.ts';
+import { isBookingEnabled, isRoomPreference, isRoomSize } from './types.ts';
 import type { BookingEnv, BookingPerson, BookingRpc, StoredRequest, VerifyTicket } from './types.ts';
 import { BookingError } from './errors.ts';
 import { verifyStelloTicket } from './stello.ts';
@@ -37,10 +37,10 @@ export function createBookingService(env: BookingEnv, dependencies: Dependencies
     if (secret.length < 32 || !eventId) throw new BookingError('booking_not_configured', 503);
   };
   const rpc: BookingRpc = dependencies.rpc || (async (...[name, args = {}]) => {
-    if (!env.SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY) throw new BookingError('booking_not_configured', 503);
+    if (!env.SUPABASE_URL || !env.SUPABASE_SECRET_KEY) throw new BookingError('booking_not_configured', 503);
+    // Secret keys are not JWTs: send them as apikey only, never as a Bearer token.
     const response = await fetcher(`${env.SUPABASE_URL.replace(/\/$/, '')}/rest/v1/rpc/${name}`, {
-      method: 'POST', headers: { apikey: env.SUPABASE_SERVICE_ROLE_KEY,
-        Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`, 'Content-Type': 'application/json' },
+      method: 'POST', headers: { apikey: env.SUPABASE_SECRET_KEY, 'Content-Type': 'application/json' },
       body: JSON.stringify(args), signal: AbortSignal.timeout(10000),
     });
     const data: unknown = await response.json();
@@ -111,6 +111,8 @@ export function createBookingService(env: BookingEnv, dependencies: Dependencies
       } else if (action === 'availability' && request.method === 'GET') {
         return json(await rpc('skiogmagi_availability'));
       } else if ((action !== 'verify' && action !== 'submit') || request.method !== 'POST') return json({error:'method_not_allowed'},405);
+      // Availability and staff access stay open so the setup can be checked before launch.
+      if ((action === 'verify' || action === 'submit') && !isBookingEnabled(env)) throw new BookingError('booking_closed',403);
       if (action !== 'admin') {
         requireConfig();
         const bucket = sign(`${clientAddress}:${Math.floor(now()/900000)}`,secret);

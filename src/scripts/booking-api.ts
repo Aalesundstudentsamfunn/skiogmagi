@@ -4,6 +4,7 @@ const messages: Record<string, string> = {
   stello_not_configured:'Billettkontrollen hos Stello er ikke klar ennå. Rombooking åpner når den er koblet til.',
   stello_unavailable:'Billettkontrollen er midlertidig utilgjengelig. Prøv igjen senere.',
   booking_not_configured:'Rombooking er ikke åpnet ennå. Prøv igjen senere.',
+  booking_closed:'Rombooking er ikke åpnet ennå. Prøv igjen senere.',
   invalid_ticket:'Billetten er ikke gyldig for dette arrangementet. Sjekk at du bruker din Stello-billettkode eller ID.',
   verify_again:'Billettbekreftelsen er utløpt eller endret. Bekreft billetten på nytt.',
   duplicate_ticket:'Samme billett kan ikke brukes for flere deltakere.',
@@ -31,7 +32,7 @@ export const errorMessage = (error: unknown) =>
   (error instanceof BookingApiError && messages[error.code])
   || 'Kunne ikke fullføre forespørselen. Prøv igjen med de samme opplysningene. Ta kontakt hvis problemet fortsetter.';
 
-export function api(action: 'status'): Promise<{ testMode: boolean }>;
+export function api(action: 'status'): Promise<{ testMode: boolean; enabled: boolean }>;
 export function api(action: 'availability'): Promise<Availability[]>;
 export function api(action: 'verify', body: { reference: string }): Promise<TicketProof>;
 export function api(action: 'submit', body: BookingSubmission): Promise<BookingReceipt>;

@@ -1,7 +1,7 @@
 import { api } from './booking-api.ts';
-export async function showLocalTestMode() {
+export async function showLocalTestMode(status = api('status')) {
   try {
-    const {testMode}=await api('status');
+    const {testMode}=await status;
     if(!testMode)return false;
     const banner=document.createElement('aside');
     banner.className='booking-notice';

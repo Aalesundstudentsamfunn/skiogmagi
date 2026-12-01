@@ -1,3 +1,7 @@
+OPPDATERING 1. DESEMBER 2026
+Bookingen er stengt til servervariabelen BOOKING_ENABLED er satt til true (nøyaktig skrevet slik). Når den er stengt, avvises billettkontroll og innsending, og /booking/ viser at bookingen ikke er åpnet. Oversikten over ledige rom og admin virker fortsatt. Lokal testmodus er alltid åpen. Sett variabelen i Netlify og publiser på nytt for å åpne eller stenge.
+SUPABASE_SERVICE_ROLE_KEY er erstattet av SUPABASE_SECRET_KEY, en Supabase-hemmelig nøkkel (sb_secret_...) som kun sendes i apikey-headeren.
+
 LOKAL TEST MED EKTE STELLO-BILLETTER
 Sett BOOKING_TEST_MODE=true i .env, og start npm run dev på nytt. Åpne /booking/ på localhost. Ekte Stello-billetter kontrolleres mot STELLO_EVENT_ID og STELLO_API_KEY. Rom og bookinger er kun lokale testdata; Supabase brukes ikke. Det finnes 2 testrom av hver type. Admin på /booking/admin/ bruker lokal testnøkkel skiogmagi-local-test-admin-1234567890 og kan nullstille testdata. Modusen virker kun i utvikling på localhost. Sett flagget til false for vanlig oppsett, som krever Supabase og hemmeligheter.
 
@@ -74,7 +78,8 @@ Vi har ikke antatt at disse inneholder individuelle billett-ID-er.
 MILJØVARIABLER
 Se .env.example. Fyll inn servervariabler lokalt og i Netlify:
 SUPABASE_URL=https://oyqsajjkrjiwtlktvdlg.supabase.co
-SUPABASE_SERVICE_ROLE_KEY=<hemmelig servernøkkel>
+SUPABASE_SECRET_KEY=<Supabase-hemmelig nøkkel, sb_secret_...>
+BOOKING_ENABLED=false
 STELLO_EVENT_ID=<riktig Stello-arrangement>
 BOOKING_TOKEN_SECRET=<egen tilfeldig hemmelighet, minst 32 tegn>
 ROOM_ADMIN_TOKEN=<annen tilfeldig hemmelighet, minst 32 tegn>

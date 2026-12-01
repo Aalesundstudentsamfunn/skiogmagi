@@ -2,12 +2,24 @@ import type { BookingSubmission, PersonInput } from '../lib/booking/types.ts';
 import { isRoomPreference } from '../lib/booking/types.ts';
 import { api, BookingApiError, errorMessage } from './booking-api.ts';
 import { showLocalTestMode } from './booking-test-mode.ts';
-void showLocalTestMode();
 function $<T extends HTMLElement = HTMLElement>(selector: string): T {
   const element = document.querySelector<T>(selector);
   if (!element) throw new Error('Missing booking element: ' + selector);
   return element;
 }
+// The ticket step stays hidden until the server reports that booking is open.
+async function openIfEnabled(status: Promise<{ enabled: boolean }>) {
+  const notice = $('#booking-closed');
+  try {
+    if ((await status).enabled === true) { notice.hidden = true; $('#ticket-step').hidden = false; }
+    else notice.textContent = 'Rombooking er ikke åpnet ennå. Kom tilbake senere.';
+  } catch {
+    notice.textContent = 'Kunne ikke sjekke om rombookingen er åpen. Last siden på nytt for å prøve igjen.';
+  }
+}
+const status = api('status');
+void showLocalTestMode(status);
+void openIfEnabled(status);
 const form = $<HTMLFormElement>('#booking-form');
 const leadForm = $<HTMLFormElement>('#ticket-form');
 const leadRef = $<HTMLInputElement>('#lead-reference');

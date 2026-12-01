@@ -3,12 +3,16 @@ export type RoomSize = 2 | 3 | 4;
 export type RoomPreference = 'women' | 'men' | 'contact';
 export type BookingStatus = 'pending' | 'confirmed' | 'cancelled';
 export type BookingEnv = Record<string, string | boolean | undefined> & {
+  BOOKING_ENABLED?: string;
   BOOKING_TOKEN_SECRET?: string;
   ROOM_ADMIN_TOKEN?: string;
   STELLO_EVENT_ID?: string;
   SUPABASE_URL?: string;
-  SUPABASE_SERVICE_ROLE_KEY?: string;
+  SUPABASE_SECRET_KEY?: string;
 };
+
+// Closed unless explicitly opened, so a missing or misspelled value cannot accept bookings.
+export const isBookingEnabled = (env: BookingEnv) => env.BOOKING_ENABLED === 'true';
 
 export interface PersonInput {
   firstname: string;

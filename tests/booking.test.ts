@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { createBookingService } from '../src/lib/booking/service.ts';
-const env={BOOKING_TOKEN_SECRET:'test-secret-'.repeat(4),STELLO_EVENT_ID:'ski-2027',ROOM_ADMIN_TOKEN:'admin-'.repeat(8)};
+const env={BOOKING_ENABLED:'true',BOOKING_TOKEN_SECRET:'test-secret-'.repeat(4),STELLO_EVENT_ID:'ski-2027',ROOM_ADMIN_TOKEN:'admin-'.repeat(8)};
 function harness(overrides: NonNullable<Parameters<typeof createBookingService>[1]> = {}) {
   const calls: RpcCall[]=[];let time=1000000;let revoked=false;
   const handler=createBookingService(env,{
@@ -41,6 +41,30 @@ test('rate limit rejects before verification',async()=>{const h=harness({rpc:asy
 test('staff API requires secret and validates assignment ids',async()=>{
   const h=harness();assert.equal((await h.request('admin')).status,401);assert.equal((await h.request('admin',undefined,{Authorization:`Bearer ${env.ROOM_ADMIN_TOKEN}`})).status,200);
   assert.equal((await h.request('admin',{action:'assign',ids:['1'],roomType:3,note:'checked'}, {Authorization:`Bearer ${env.ROOM_ADMIN_TOKEN}`})).status,400);
+});
+test('booking stays closed unless BOOKING_ENABLED is exactly true',async()=>{
+  for(const value of [undefined,'','false','TRUE','1']) {
+    const calls: string[]=[];
+    const handler=createBookingService({...env,BOOKING_ENABLED:value},{
+      verifyTicket:async()=>{calls.push('stello');return null;},
+      rpc:async(...call)=>{calls.push(call[0]);return [];},
+    });
+    for(const action of ['verify','submit']) {
+      const result=await handler(new Request(`https://skiogmagi.no/api/booking/${action}`,{method:'POST',body:JSON.stringify({reference:'x'})}));
+      assert.equal(result.status,403);assert.equal((await result.json()).error,'booking_closed');
+    }
+    assert.deepEqual(calls,[]);
+    assert.equal((await handler(new Request('https://skiogmagi.no/api/booking/availability'))).status,200);
+    assert.equal((await handler(new Request('https://skiogmagi.no/api/booking/admin',{headers:{Authorization:`Bearer ${env.ROOM_ADMIN_TOKEN}`}}))).status,200);
+  }
+});
+test('Supabase secret key is sent as apikey only',async()=>{
+  const sent: Headers[]=[];
+  const handler=createBookingService({...env,SUPABASE_URL:'https://example.supabase.co/',SUPABASE_SECRET_KEY:'sb_secret_test'},{
+    fetch:async(_input,init)=>{sent.push(new Headers(init?.headers));return new Response('[]');},
+  });
+  assert.equal((await handler(new Request('https://skiogmagi.no/api/booking/availability'))).status,200);
+  assert.equal(sent[0].get('apikey'),'sb_secret_test');assert.equal(sent[0].has('authorization'),false);
 });
 test('reject cross-origin mutation',async()=>{const h=harness();assert.equal((await h.request('verify',{reference:'x'},{Origin:'https://evil.example'})).status,403);});
 test('reject malformed people and invalid phone numbers',async()=>{const h=harness();const p=await h.payload();p.people[1].phone='';assert.equal((await h.request('submit',p)).status,400);p.people[1].phone='-------';assert.equal((await h.request('submit',p)).status,400);assert.equal((await h.request('submit',{...p,people:[null,...p.people.slice(1)]})).status,400);});
