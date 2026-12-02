@@ -50,7 +50,7 @@ test('retries retain the request key and content fingerprint',async()=>{const h=
 test('Stello lookup uses canonical ticket ID and fails closed',async t=>{
   const {verifyStelloTicket}=await import('../src/lib/booking/stello.ts');
   const context={eventId:'event-code',env:{STELLO_API_KEY:'test-key'}};
-  let status=200, body:unknown={data:{id:'canonical-ticket',object:'ticket',valid:true}};
+  let status=200, body:unknown={data:{id:'canonical-ticket',object:'ticket',valid:true,ticket_type:{id:'n97d8jstmjgtcygme808jrb90d8j00w7'}}};
   const calls:string[]=[];
   t.mock.method(globalThis,'fetch',async (input: string | URL | Request,init?: RequestInit)=>{
     calls.push(String(input));assert.equal(new Headers(init?.headers).get('authorization'),'Bearer test-key');
@@ -59,7 +59,21 @@ test('Stello lookup uses canonical ticket ID and fails closed',async t=>{
   assert.deepEqual(await verifyStelloTicket('abc1234',context),{ticketId:'canonical-ticket',eventId:'event-code',valid:true});
   assert.match(calls[0],/events\/event-code\/tickets\/abc1234$/);
   body={data:{id:'canonical-ticket',object:'ticket',valid:false}};assert.equal((await verifyStelloTicket('abc1234',context))?.valid,false);
+  body={data:{id:'canonical-ticket',object:'ticket',valid:true,ticket_type:{id:'n9761r4c01twzky00cmgj6xzyh8j02xf'}}};assert.equal((await verifyStelloTicket('regular',context))?.valid,true);
+  body={data:{id:'bus',object:'ticket',valid:true,ticket_type:{id:'n9741vgjef1cyk2w795hpk9nks8j05c8'}}};await assert.rejects(()=>verifyStelloTicket('bus',context),/bus_ticket/);
+  body={data:{id:'other',object:'ticket',valid:true,ticket_type:{id:'unknown'}}};await assert.rejects(()=>verifyStelloTicket('other',context),/wrong_ticket_type/);
+  body={data:{id:'missing',object:'ticket',valid:true}};await assert.rejects(()=>verifyStelloTicket('missing',context),/stello_unavailable/);
   status=404;assert.equal(await verifyStelloTicket('unknown',context),null);
   status=503;await assert.rejects(()=>verifyStelloTicket('abc1234',context),/stello_unavailable/);
   status=200;body={data:{id:'x'}};await assert.rejects(()=>verifyStelloTicket('abc1234',context),/stello_unavailable/);
+});
+
+
+test('Supabase RPC accepts modern secret keys and legacy service JWTs',async()=>{
+  for(const [key,expectedAuth] of [['sb_secret_example',null],['legacy.jwt.token','Bearer legacy.jwt.token']] as const){
+    let received:Headers | undefined;
+    const handler=createBookingService({...env,SUPABASE_URL:'https://example.supabase.co',SUPABASE_SERVICE_ROLE_KEY:key},{fetch:async (_input,init)=>{received=new Headers(init?.headers);return Response.json([]);}});
+    const response=await handler(new Request('https://skiogmagi.no/api/booking/availability'));
+    assert.equal(response.status,200);assert.equal(received?.get('apikey'),key);assert.equal(received?.get('authorization'),expectedAuth);
+  }
 });

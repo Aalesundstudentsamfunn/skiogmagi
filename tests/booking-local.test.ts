@@ -93,7 +93,7 @@ test('local test mode uses Stello lookup by default and local storage',async t=>
   const requests:string[]=[];
   t.mock.method(globalThis,'fetch',async (input: string | URL | Request)=>{
     requests.push(String(input));
-    return Response.json({data:{id:'canonical-id',object:'ticket',valid:true}});
+    return Response.json({data:{id:'canonical-id',object:'ticket',valid:true,ticket_type:{id:'n97d8jstmjgtcygme808jrb90d8j00w7'}}});
   });
   const handler=createLocalTestHandler({isDev:true,env:{BOOKING_TEST_MODE:'true',STELLO_EVENT_ID:'event',STELLO_API_KEY:'key'},hostname:'localhost',clientAddress:'127.0.0.1',filename});
   const response=await handler(new Request('http://localhost:4321/api/booking/verify',{method:'POST',body:JSON.stringify({reference:'98J2362'})}));

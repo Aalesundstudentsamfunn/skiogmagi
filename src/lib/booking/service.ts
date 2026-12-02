@@ -40,7 +40,7 @@ export function createBookingService(env: BookingEnv, dependencies: Dependencies
     if (!env.SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY) throw new BookingError('booking_not_configured', 503);
     const response = await fetcher(`${env.SUPABASE_URL.replace(/\/$/, '')}/rest/v1/rpc/${name}`, {
       method: 'POST', headers: { apikey: env.SUPABASE_SERVICE_ROLE_KEY,
-        Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`, 'Content-Type': 'application/json' },
+        ...(env.SUPABASE_SERVICE_ROLE_KEY.startsWith('sb_secret_') ? {} : { Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}` }), 'Content-Type': 'application/json' },
       body: JSON.stringify(args), signal: AbortSignal.timeout(10000),
     });
     const data: unknown = await response.json();

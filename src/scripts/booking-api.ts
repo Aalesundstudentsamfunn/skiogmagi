@@ -4,6 +4,8 @@ const messages: Record<string, string> = {
   stello_not_configured:'Billettkontrollen hos Stello er ikke klar ennå. Rombooking åpner når den er koblet til.',
   stello_unavailable:'Billettkontrollen er midlertidig utilgjengelig. Prøv igjen senere.',
   booking_not_configured:'Rombooking er ikke åpnet ennå. Prøv igjen senere.',
+  bus_ticket:'Dette er en bussbillett. For å booke rom må du bruke koden fra grunnpakke eller presale-grunnpakke.',
+  wrong_ticket_type:'Denne billettypen kan ikke brukes til rombooking. Bruk koden fra grunnpakke eller presale-grunnpakke.',
   invalid_ticket:'Billetten er ikke gyldig for dette arrangementet. Sjekk at du bruker din Stello-billettkode eller ID.',
   verify_again:'Billettbekreftelsen er utløpt eller endret. Bekreft billetten på nytt.',
   duplicate_ticket:'Samme billett kan ikke brukes for flere deltakere.',
