@@ -2,6 +2,7 @@
 import PageLayout from "../layouts/PageLayout.astro";
 import Footer from "../components/Footer.astro";
 import GlassPanel from "../components/ui/GlassPanel.astro";
+import SnowflakeSvg from "../assets/images/snowflake.svg";
 import "../assets/styles/booking.css";
 ---
 
@@ -31,38 +32,71 @@ import "../assets/styles/booking.css";
         hidden
         class="booking-notice booking-error"
       ></div>
-      <section id="ticket-step" aria-labelledby="ticket-heading">
-        <h2 id="ticket-heading" class="text-2xl font-bold">
-          Først, billetten din
-        </h2>
-        <p class="my-3 text-white/75">
-          Skriv inn koden med sju tegn under QR-koden på Stello-billetten din,
-          eller billettens ID. Bruk grunnpakke eller presale-grunnpakke, ikke bussbilletten. Du blir romansvarlig og kontaktperson.
-        </p>
-        <form id="ticket-form" class="booking-ticket-row">
-          <label class="booking-field" for="lead-reference">
-            Stello billettkode eller ID
-            <input
-              id="lead-reference"
-              maxlength="160"
-              autocomplete="off"
-              required
-            />
-          </label>
-          <button id="lead-verify" class="booking-primary" type="submit">
-            Bekreft billett
-          </button>
-          <button
-            id="lead-change"
-            class="booking-secondary"
-            type="button"
-            hidden
-          >
-            Endre billett
-          </button>
-        </form>
-        <p id="lead-status" class="mt-3 text-sm" role="status"></p>
-      </section>
+      <p id="booking-retry" role="timer" hidden class="booking-notice tabular-nums"></p>
+      <div id="booking-stage" class="booking-stage">
+        <div id="booking-waiting" class="booking-waiting">
+          <SnowflakeSvg
+            class="booking-snowflake"
+            aria-hidden="true"
+            focusable="false"
+          />
+          <div class="booking-waiting-text">
+            <div id="booking-loading" role="status">
+              <p>Drysser litt magi på rombookingen …</p>
+            </div>
+            <div id="booking-closed" class="booking-fade" role="status" hidden>
+              <p id="booking-preparing" class="booking-waiting-title" hidden>
+                Rommene er ikke klare ennå. Ta en tur med Carlos og kom tilbake senere!
+              </p>
+              <p id="booking-closed-message" hidden></p>
+            </div>
+          </div>
+        </div>
+        <section
+          id="ticket-step"
+          aria-labelledby="ticket-heading"
+          class="booking-fade"
+          hidden
+        >
+          <h2 id="ticket-heading" class="text-2xl font-bold">
+            Først, billetten din
+          </h2>
+          <p class="my-3 text-white/75">
+            Skriv inn koden med sju tegn under QR-koden på Stello-billetten din,
+            eller billettens ID. Bruk grunnpakke eller presale-grunnpakke, ikke bussbilletten. Du blir romansvarlig og kontaktperson.
+          </p>
+          <form id="ticket-form" class="booking-ticket-row">
+            <label class="booking-field" for="lead-reference">
+              Stello billettkode eller ID
+              <input
+                id="lead-reference"
+                maxlength="160"
+                autocomplete="off"
+                required
+              />
+            </label>
+            <button id="lead-verify" class="booking-primary" type="submit">
+              Bekreft billett
+            </button>
+            <button
+              id="lead-change"
+              class="booking-secondary"
+              type="button"
+              hidden
+            >
+              Endre billett
+            </button>
+          </form>
+          <p id="lead-status" class="mt-3 text-sm" role="status"></p>
+        </section>
+      </div>
+      <noscript>
+        <style is:inline>
+          #booking-stage {
+            display: none;
+          }
+        </style>
+      </noscript>
       <form id="booking-form" hidden>
         <fieldset id="booking-fields">
           <fieldset class="booking-section">

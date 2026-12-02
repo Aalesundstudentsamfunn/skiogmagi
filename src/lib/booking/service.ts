@@ -1,5 +1,6 @@
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import { isRoomPreference, isRoomSize } from './types.ts';
+import { openingStatus } from './opening.ts';
 import type { BookingEnv, BookingPerson, BookingRpc, StoredRequest, VerifyTicket } from './types.ts';
 import { BookingError } from './errors.ts';
 import { verifyStelloTicket } from './stello.ts';
@@ -37,10 +38,12 @@ export function createBookingService(env: BookingEnv, dependencies: Dependencies
     if (secret.length < 32 || !eventId) throw new BookingError('booking_not_configured', 503);
   };
   const rpc: BookingRpc = dependencies.rpc || (async (...[name, args = {}]) => {
-    if (!env.SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY) throw new BookingError('booking_not_configured', 503);
+    const supabaseKey = env.SUPABASE_SECRET_KEY || env.SUPABASE_SERVICE_ROLE_KEY;
+    if (!env.SUPABASE_URL || !supabaseKey) throw new BookingError('booking_not_configured', 503);
+    // Modern secret keys are not JWTs; legacy service-role JWTs need Authorization.
     const response = await fetcher(`${env.SUPABASE_URL.replace(/\/$/, '')}/rest/v1/rpc/${name}`, {
-      method: 'POST', headers: { apikey: env.SUPABASE_SERVICE_ROLE_KEY,
-        ...(env.SUPABASE_SERVICE_ROLE_KEY.startsWith('sb_secret_') ? {} : { Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}` }), 'Content-Type': 'application/json' },
+      method: 'POST', headers: { apikey: supabaseKey,
+        ...(supabaseKey.startsWith('sb_secret_') ? {} : { Authorization: `Bearer ${supabaseKey}` }), 'Content-Type': 'application/json' },
       body: JSON.stringify(args), signal: AbortSignal.timeout(10000),
     });
     const data: unknown = await response.json();
@@ -83,11 +86,10 @@ export function createBookingService(env: BookingEnv, dependencies: Dependencies
         mail: text(source.mail ?? '',254,i===0), phone: text(source.phone ?? '',32), ticketId: null };
       if (person.mail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(person.mail)) throw new BookingError('invalid_input');
       if (person.phone && (!/^\+?[\d ()-]{7,32}$/.test(person.phone) || !/^\d{7,15}$/.test(person.phone.replace(/\D/g,'')))) throw new BookingError('invalid_input');
-      {
-        const proof = readProof(source.proof);
-        person.ticketId = await checkTicket(source.reference);
-        if (person.ticketId !== proof.ticketId) throw new BookingError('verify_again', 401);
-      }
+      // Deliberately a second Stello lookup: a ticket can be refunded or revoked while its proof is still valid.
+      const proof = readProof(source.proof);
+      person.ticketId = await checkTicket(source.reference);
+      if (person.ticketId !== proof.ticketId) throw new BookingError('verify_again', 401);
       people.push(person);
     }
     const ids = people.map(p => p.ticketId).filter(Boolean);
@@ -111,10 +113,14 @@ export function createBookingService(env: BookingEnv, dependencies: Dependencies
       } else if (action === 'availability' && request.method === 'GET') {
         return json(await rpc('skiogmagi_availability'));
       } else if ((action !== 'verify' && action !== 'submit') || request.method !== 'POST') return json({error:'method_not_allowed'},405);
+      // Availability and staff access stay open so the setup can be checked before launch.
+      if ((action === 'verify' || action === 'submit') && !openingStatus(env,now()).enabled) throw new BookingError('booking_closed',403);
       if (action !== 'admin') {
         requireConfig();
-        const bucket = sign(`${clientAddress}:${Math.floor(now()/900000)}`,secret);
-        if (!await rpc('skiogmagi_rate_limit',{p_bucket:bucket})) throw new BookingError('rate_limited',429);
+        // Fixed one-minute windows, so the wait is whatever is left of the current minute.
+        const time = now();
+        const bucket = sign(`${clientAddress}:${Math.floor(time/60000)}`,secret);
+        if (!await rpc('skiogmagi_rate_limit',{p_bucket:bucket})) throw new BookingError('rate_limited',429,Math.ceil((60000 - time % 60000)/1000));
       }
       const raw = await request.text();
       if (raw.length > 20000) throw new BookingError('invalid_input',413);
@@ -133,7 +139,11 @@ export function createBookingService(env: BookingEnv, dependencies: Dependencies
       if (body.action === 'cancel' && typeof body.id === 'number' && Number.isSafeInteger(body.id) && body.id > 0) return json(await rpc('skiogmagi_cancel_booking',{p_id:body.id,p_note:text(body.note,2000)}));
       throw new BookingError('invalid_input');
     } catch (error) {
-      if (error instanceof BookingError) return json({error:error.code},error.status);
+      if (error instanceof BookingError) {
+        const response = json({error:error.code,retryAfter:error.retryAfter},error.status);
+        if (error.retryAfter) response.headers.set('Retry-After',String(error.retryAfter));
+        return response;
+      }
       console.error('[booking] Unexpected failure', error instanceof Error ? error.name : 'Error');
       return json({error:'service_unavailable'},503);
     }

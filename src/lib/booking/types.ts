@@ -3,12 +3,23 @@ export type RoomSize = 2 | 3 | 4;
 export type RoomPreference = 'women' | 'men' | 'contact';
 export type BookingStatus = 'pending' | 'confirmed' | 'cancelled';
 export type BookingEnv = Record<string, string | boolean | undefined> & {
+  BOOKING_ENABLED?: string;
+  BOOKING_OPENS_AT?: string;
   BOOKING_TOKEN_SECRET?: string;
   ROOM_ADMIN_TOKEN?: string;
   STELLO_EVENT_ID?: string;
   SUPABASE_URL?: string;
+  SUPABASE_SECRET_KEY?: string;
   SUPABASE_SERVICE_ROLE_KEY?: string;
 };
+
+export interface OpeningStatus {
+  enabled: boolean;
+  serverTime: number;
+  opensAt: string | null;
+  opensAtNorway: string | null;
+  configError: 'invalid_opens_at' | null;
+}
 
 export interface PersonInput {
   firstname: string;

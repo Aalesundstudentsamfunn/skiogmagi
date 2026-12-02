@@ -17,8 +17,13 @@ body {
   scrollbar-width: none;
   -ms-overflow-style: none;
   scroll-behavior: smooth;
-  height: 100%;
   margin: 0;
+}
+
+/* body must grow with the page: a fixed 100% height leaves the dark root colour showing below the
+   first screen, which cuts translucent backgrounds off and turns gaps between sections black. */
+html {
+  height: 100%;
 }
 
 main {

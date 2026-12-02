@@ -57,10 +57,11 @@ language plpgsql security invoker set search_path='' as $$
 declare n integer;
 begin
   delete from skiogmagi.booking_rate_limit where expires_at < now();
-  insert into skiogmagi.booking_rate_limit values(p_bucket,1,now()+interval '15 minutes')
+  insert into skiogmagi.booking_rate_limit values(p_bucket,1,now()+interval '1 minute')
   on conflict(bucket) do update set attempts=skiogmagi.booking_rate_limit.attempts+1
   returning attempts into n;
-  return n <= 40;
+  -- Per IP and minute. High enough for many participants behind one shared network.
+  return n <= 60;
 end $$;
 
 create function public.skiogmagi_create_booking(p_request jsonb) returns jsonb

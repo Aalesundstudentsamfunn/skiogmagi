@@ -2,7 +2,11 @@ import type { BookingSubmission, PersonInput } from '../lib/booking/types.ts';
 import { isRoomPreference } from '../lib/booking/types.ts';
 import { api, BookingApiError, errorMessage } from './booking-api.ts';
 import { showLocalTestMode } from './booking-test-mode.ts';
-void showLocalTestMode();
+import { watchOpening } from './booking-opening.ts';
+import { createRetryCountdown } from './booking-retry.ts';
+const status = api('status');
+void showLocalTestMode(status);
+watchOpening(status);
 function $<T extends HTMLElement = HTMLElement>(selector: string): T {
   const element = document.querySelector<T>(selector);
   if (!element) throw new Error('Missing booking element: ' + selector);
@@ -18,9 +22,21 @@ let requestKey = crypto.randomUUID();
 const error = (message: string) => {
   const panel = $('#booking-error'); panel.textContent = message; panel.hidden = false; panel.focus();
 };
-const clearError = () => { $('#booking-error').hidden = true; };
+const clearError = () => { $('#booking-error').hidden = true; $('#booking-retry').hidden = true; };
 const count = () => choice === 'manual' ? Number($<HTMLSelectElement>('#manual-count').value) : Number(choice || 0);
 const invalidate = () => { requestKey = crypto.randomUUID(); };
+// The limit covers every ticket check and submission, so all of those buttons wait together.
+const retry = createRetryCountdown(
+  [...document.querySelectorAll<HTMLButtonElement>('#lead-verify, [data-verify], #booking-submit')],
+  $('#booking-retry'),
+  button => button.id !== 'booking-submit' ? 'Bekreft billett' : choice === 'manual' ? 'Send forespørsel om romplass' : 'Bekreft rombooking',
+  // The "please wait" message no longer applies once the countdown ends.
+  () => { $('#booking-error').hidden = true; },
+);
+const fail = (e: unknown) => {
+  error(errorMessage(e));
+  if (e instanceof BookingApiError && e.retryAfter) retry.start(e.retryAfter);
+};
 async function availability() {
   try {
     const rooms = await api('availability');
@@ -37,7 +53,9 @@ async function availability() {
   }
 }
 leadForm.addEventListener('submit', async event => {
-  event.preventDefault(); clearError();
+  event.preventDefault();
+  if (retry.waiting()) return;
+  clearError();
   const reference = leadRef.value.trim();
   $<HTMLButtonElement>('#lead-verify').disabled = true;
   $('#lead-status').textContent = 'Kontrollerer billetten …';
@@ -49,8 +67,8 @@ leadForm.addEventListener('submit', async event => {
     $<HTMLButtonElement>('#lead-verify').hidden = true; $('#lead-change').hidden = false;
     $('#lead-status').textContent = 'Billetten er bekreftet. Velg hvordan dere reiser.';
     form.hidden = false; await availability();
-  } catch (e) { $('#lead-status').textContent = ''; error(errorMessage(e)); }
-  finally { $<HTMLButtonElement>('#lead-verify').disabled = false; }
+  } catch (e) { $('#lead-status').textContent = ''; fail(e); }
+  finally { retry.release($<HTMLButtonElement>('#lead-verify')); }
 });
 $('#lead-change').addEventListener('click', () => {
   proofs.delete(1); leadRef.readOnly = false; leadRef.focus(); form.hidden = true;
@@ -71,7 +89,7 @@ function updatePeople() {
       reference.required = active;
     }
   });
-  $<HTMLButtonElement>('#booking-submit').textContent = manual ? 'Send forespørsel om romplass' : 'Bekreft rombooking';
+  retry.release($<HTMLButtonElement>('#booking-submit'));
   invalidate();
 }
 document.querySelectorAll<HTMLInputElement>('input[name="choice"]').forEach(input => input.addEventListener('change', () => { choice=input.value; updatePeople(); }));
@@ -83,6 +101,7 @@ fields.forEach((field,index) => {
   if (!button || !referenceInput || !status) return;
   referenceInput.addEventListener('input', () => { proofs.delete(index+1); status.textContent = ''; });
   button.addEventListener('click', async () => {
+    if (retry.waiting()) return;
     clearError();
     if (!referenceInput.reportValidity()) return;
     const reference = referenceInput.value.trim();
@@ -91,14 +110,16 @@ fields.forEach((field,index) => {
       const result=await api('verify',{reference});
       if(referenceInput.value.trim() !== reference) { status.textContent='ID-en ble endret. Bekreft på nytt.'; return; }
       proofs.set(index+1,{reference,proof:result.proof}); status.textContent='Billetten er bekreftet.';
-    } catch(e) { proofs.delete(index+1); status.textContent='Billetten er ikke bekreftet.'; error(errorMessage(e)); }
-    finally { button.disabled=false; }
+    } catch(e) { proofs.delete(index+1); status.textContent='Billetten er ikke bekreftet.'; fail(e); }
+    finally { retry.release(button); }
   });
 });
 form.addEventListener('input',invalidate);
 form.addEventListener('change',invalidate);
 form.addEventListener('submit',async event => {
-  event.preventDefault(); clearError();
+  event.preventDefault();
+  if (retry.waiting()) return;
+  clearError();
   if (!choice || !form.reportValidity()) return;
   const people=fields.slice(0,count()).map((field,index) => {
     const value = (name: keyof PersonInput) => field.querySelector<HTMLInputElement>('[data-field="' + name + '"]')?.value ?? '';
@@ -121,7 +142,7 @@ form.addEventListener('submit',async event => {
   $<HTMLButtonElement>('#booking-submit').textContent='Registrerer …';
   try {
     const result=await api('submit',payload);
-    form.hidden=true; $('#ticket-step').hidden=true;
+    form.hidden=true; $('#booking-stage').hidden=true;
     const confirmed=result.status==='confirmed';
     $('#receipt-title').textContent=confirmed?'Rommet er booket!':'Vi har mottatt romønsket ditt';
     $('#receipt-message').textContent=confirmed?`Romplass for ${result.groupSize} personer er bekreftet på et ${result.roomSize || result.groupSize}-mannsrom. Du er romansvarlig og kontaktperson.`:
@@ -133,7 +154,7 @@ form.addEventListener('submit',async event => {
     }
     $('#booking-receipt').hidden=false; $('#booking-receipt').focus();
     proofs.clear(); form.reset(); leadRef.value='';
-  } catch(e) { error(errorMessage(e)); if(e instanceof BookingApiError && e.code==='sold_out') await availability(); }
-  finally { $<HTMLFieldSetElement>('#booking-fields').disabled=false; $<HTMLButtonElement>('#booking-submit').textContent=choice==='manual'?'Send forespørsel om romplass':'Bekreft rombooking'; }
+  } catch(e) { fail(e); if(e instanceof BookingApiError && e.code==='sold_out') await availability(); }
+  finally { $<HTMLFieldSetElement>('#booking-fields').disabled=false; retry.release($<HTMLButtonElement>('#booking-submit')); }
 });
 $('#receipt-print').addEventListener('click',() => window.print());
