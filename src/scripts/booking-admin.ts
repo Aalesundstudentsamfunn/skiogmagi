@@ -23,7 +23,7 @@ function render() {
   const list=$('#admin-list'); list.replaceChildren(); selected.clear(); selection();
   if(!bookings.length) line(list,'Ingen bookinger ennå.');
   bookings.forEach(booking=>{
-    const card=document.createElement('article'); card.className='booking-admin-card';
+    const card=document.createElement('article'); card.className='booking-admin-card'; card.dataset.id=String(booking.id);
     if(booking.status==='pending') {
       const label=document.createElement('label'), input=document.createElement('input');
       input.type='checkbox'; input.addEventListener('change',()=>{input.checked?selected.add(booking.id):selected.delete(booking.id);selection();});
@@ -35,14 +35,19 @@ function render() {
     (booking.people || []).forEach(person=>line(card,`${person.firstname} ${person.lastname}${person.responsible?' · romansvarlig':''} · ${person.mail || 'ingen e-post'} · ${person.phone || 'ingen telefon'}`));
     if(booking.note) line(card,`Romønsker: ${booking.note}`);
     if(booking.staffNote) line(card,`Saksnotat: ${booking.staffNote}`);
+    const feedback=document.createElement('p');feedback.className='booking-notice';feedback.setAttribute('role','status');feedback.hidden=true;
     if(booking.status!=='cancelled') {
+      const label=document.createElement('label'), reason=document.createElement('textarea');
+      label.className='booking-field';reason.rows=2;reason.maxLength=2000;
+      label.append(document.createTextNode('Begrunnelse for avbestilling'),reason);
       const cancel=document.createElement('button');cancel.type='button';cancel.className='booking-secondary';cancel.textContent='Avbestill denne registreringen';
       cancel.addEventListener('click',()=>{
-        const note=$<HTMLTextAreaElement>('#admin-note').value.trim();
-        if(note.length<5) {message('Skriv en begrunnelse i saksnotatet først.');return;}
+        const note=reason.value.trim();
+        if(note.length<5) {feedback.textContent='Skriv en begrunnelse på minst 5 tegn først.';feedback.hidden=false;reason.focus();return;}
         if(confirm(`Avbestille registrering #${booking.id}? Billettene frigis. Kontakt romansvarlig om endringen.`)) void mutate({action:'cancel',id:booking.id,note});
-      });card.append(cancel);
+      });card.append(label,cancel);
     }
+    card.append(feedback);
     list.append(card);
   });
 }
@@ -53,8 +58,14 @@ async function refresh() {
 }
 async function mutate(body: AdminAction) {
   if(busy)return;busy=true;$('#admin-workspace').inert=true;
-  try {await api('admin',body,token);await refresh();$<HTMLFormElement>('#admin-assignment').reset();message('Lagret. Kontakt de berørte romansvarlige; ingen e-post sendes automatisk.');}
-  catch(e) {message(errorMessage(e));}
+  // Cancellation feedback belongs on the card; looked up late because refresh() re-renders the list.
+  const report=(text: string)=>{
+    const feedback=body.action==='cancel'?document.querySelector<HTMLElement>(`.booking-admin-card[data-id="${body.id}"] [role="status"]`):null;
+    if(!feedback) {message(text);return;}
+    feedback.textContent=text;feedback.hidden=false;
+  };
+  try {await api('admin',body,token);await refresh();if(body.action==='assign')$<HTMLFormElement>('#admin-assignment').reset();report('Lagret. Kontakt de berørte romansvarlige; ingen e-post sendes automatisk.');}
+  catch(e) {report(errorMessage(e));}
   finally{busy=false;$('#admin-workspace').inert=false;}
 }
 $<HTMLFormElement>('#admin-login').addEventListener('submit',async event=>{
